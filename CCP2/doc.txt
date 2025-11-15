@@ -1,0 +1,37 @@
+# ==========================================================
+#  Documentation - Mesures de sécurité et de qualité
+# ==========================================================
+
+# ----------------------------------------------------------
+# 1. Protection des données personnelles (RGPD)
+# ----------------------------------------------------------
+# - Utilisation d'un fichier .env pour stocker les données sensibles.
+# - Permissions strictes : chmod 600 .env
+# - Aucun identifiant sensible dans le code PHP.
+# - Désactivation des erreurs en production.
+# - Collecte minimale des données (principe de minimisation).
+# - Utilisation du HTTPS pour chiffrer les échanges.
+
+# ----------------------------------------------------------
+# 2. Sécurisation de l’accès à la base de données
+# ----------------------------------------------------------
+# - Création d'un utilisateur MySQL dédié à l'application.
+# - Application du principe du moindre privilège :
+#       SELECT / INSERT / UPDATE / DELETE / CREATE / ALTER / INDEX
+# - Accès MySQL limité à localhost.
+# - Protection des fichiers sensibles : .env, .sql, .ini
+# - Utilisation obligatoire des requêtes préparées pour éviter les injections SQL.
+
+# ----------------------------------------------------------
+# 3. Mesures d’éco-conception et qualité
+# ----------------------------------------------------------
+# - Optimisation SQL : éviter SELECT *, ajouter des index.
+# - Minimiser le nombre de requêtes par page.
+# - Installation optimisée : composer install --no-dev --optimize-autoloader
+# - Activation du cache PHP (OPcache).
+# - Suppression des fichiers inutiles en production.
+# - Organisation claire du projet pour réduire l'empreinte et faciliter la maintenance.
+
+# ==========================================================
+#  Fin du document
+# ==========================================================

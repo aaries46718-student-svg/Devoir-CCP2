@@ -1,49 +1,24 @@
 <?php
-/**
- * Script de déploiement simple pour une application PHP
- * ------------------------------------------------------
- * Ce script réalise les actions suivantes :
- * 1. Cloner un dépôt Git.
- * 2. Installer les dépendances via Composer (si présent).
- * 3. Configurer les variables d'environnement (.env).
- * 4. Initialiser la base de données avec un fichier SQL.
- * 5. Appliquer des réglages de sécurité simples.
- */
+// deploy.php - version adaptée à une copie locale (dossier "Devoir 2")
 
-/** ------------------------------------------------------
- * 1. CLONAGE DU RÉPOTOIRE GIT
- * ------------------------------------------------------ */
+$deployFolder = "CCP2/Devoir 2";
 
-$repoUrl = "https://github.com/aaries46718-student-svg/Devoir-CCP2.git";
-$deployFolder = "Devoir 2";
+echo "=== Début du déploiement (dossier local: $deployFolder) ===\n";
 
-echo "=== Étape 1 : Clonage du dépôt Git ===\n";
-
+/** Vérifie que le dossier existe */
 if (!is_dir($deployFolder)) {
-    /** exec() permet d'exécuter une commande système */
-    exec("git clone $repoUrl $deployFolder", $output, $result);
-
-    if ($result !== 0) {
-        die("Erreur : impossible de cloner le dépôt Git.\n");
-    }
-} else {
-    echo "Le dossier existe déjà, pull des mises à jour...\n";
-    exec("cd $deployFolder && git pull", $output, $result);
+    die("Erreur : dossier '$deployFolder' introuvable. Placez ce script au même niveau que le dossier 'Devoir 2'.\n");
 }
-
-echo "Dépôt récupéré avec succès.\n\n";
 
 /** ------------------------------------------------------
  * 2. INSTALLATION DES DÉPENDANCES COMPOSER
  * ------------------------------------------------------ */
 
-echo "=== Étape 2 : Installation des dépendances Composer ===\n";
-
+echo "=== Étape : Installation des dépendances Composer ===\n";
 if (file_exists("$deployFolder/composer.json")) {
-    exec("cd $deployFolder && composer install --no-dev", $output, $result);
-
+    exec("cd \"$deployFolder\" && composer install --no-dev", $output, $result);
     if ($result !== 0) {
-        echo "Attention : Composer n'a pas pu installer les dépendances.\n";
+        echo "Attention : Composer n'a pas pu installer les dépendances (code $result).\n";
     } else {
         echo "Dépendances installées.\n";
     }
@@ -51,87 +26,72 @@ if (file_exists("$deployFolder/composer.json")) {
     echo "Aucun composer.json trouvé. Étape ignorée.\n";
 }
 
-echo "\n";
-
 /** ------------------------------------------------------
  * 3. GÉNÉRATION DU FICHIER .env
  * ------------------------------------------------------ */
 
-echo "=== Étape 3 : Configuration des variables d'environnement ===\n";
-
-/**
- * Le fichier .env contient les informations sensibles.
- * On demande à l'utilisateur de les entrer pour éviter de les stocker en clair dans le script.
- */
-
+echo "=== Étape : Configuration des variables d'environnement ===\n";
 $db_host = readline("Entrez l'hôte de la base MySQL (ex: localhost) : ");
 $db_user = readline("Entrez l'utilisateur MySQL : ");
 $db_pass = readline("Entrez le mot de passe MySQL : ");
 $db_name = readline("Entrez le nom de la base : ");
 
-$envContent = "
-DB_HOST=$db_host
-DB_USER=$db_user
-DB_PASS=$db_pass
-DB_NAME=$db_name
-";
-
+$envContent = "DB_HOST=$db_host\nDB_USER=$db_user\nDB_PASS=$db_pass\nDB_NAME=$db_name\n";
 file_put_contents("$deployFolder/.env", $envContent);
 
-/** Permissions recommandées par l’ANSSI : fichier lisible uniquement par l’utilisateur */
-chmod("$deployFolder/.env", 0600);
-
-echo "Fichier .env généré et sécurisé.\n\n";
+if (strtolower(PHP_OS_FAMILY) !== 'windows') {
+    @chmod("$deployFolder/.env", 0600);
+}
+echo "Fichier .env créé.\n";
 
 /** ------------------------------------------------------
  * 4. INITIALISATION DE LA BASE DE DONNÉES
  * ------------------------------------------------------ */
 
-echo "=== Étape 4 : Initialisation de la base de données ===\n";
+$sqlFileCandidates = [
+    "$deployFolder/DB_init.sql",
+    "$deployFolder/database/DB_init.sql",
+    "$deployFolder/Devoir 2/database/DB_init.sql"
+];
 
-$sqlFile = "$deployFolder/database/DB_init.sql";
-
-/** Vérifie si le fichier SQL existe */
-if (file_exists($sqlFile)) {
-    /** Commande MySQL simplifiée */
-    $cmd = "mysql -h $db_host -u $db_user -p$db_pass < $sqlFile";
-
-    exec($cmd, $output, $result);
-
-    if ($result !== 0) {
-        echo "Erreur lors de l'import de la base.\n";
-    } else {
-        echo "Base de données créée avec succès.\n";
-    }
-} else {
-    echo "Aucun fichier SQL trouvé, base non initialisée.\n";
+$sqlFile = null;
+foreach ($sqlFileCandidates as $c) {
+    if (file_exists($c)) { $sqlFile = $c; break; }
 }
 
-echo "\n";
+if ($sqlFile) {
+    echo "Import SQL depuis : $sqlFile\n";
+    // Attention aux mots de passe contenant des caractères spéciaux sous Windows/CLI
+    $cmd = "mysql -h " . escapeshellarg($db_host) . " -u " . escapeshellarg($db_user) . " -p" . $db_pass . " < " . escapeshellarg($sqlFile);
+    exec($cmd, $output, $result);
+    if ($result !== 0) {
+        echo "Erreur lors de l'import de la base (code $result). Vérifie la commande mysql et les identifiants.\n";
+    } else {
+        echo "Base importée avec succès.\n";
+    }
+} else {
+    echo "Aucun fichier DB_init.sql trouvé dans les emplacements testés.\n";
+}
 
 /** ------------------------------------------------------
  * 5. RÉGLAGES DE SÉCURITÉ SIMPLIFIÉS
  * ------------------------------------------------------ */
 
-echo "=== Étape 5 : Application de règles de sécurité ===\n";
+echo "=== Étape : Réglages de sécurité ===\n";
+if (strtolower(PHP_OS_FAMILY) !== 'windows') {
+    exec("chmod -R 0750 " . escapeshellarg($deployFolder));
+} else {
+    echo "(Windows détecté : saut de chmod)\n";
+}
 
-/** Empêche l'accès direct aux dossiers sensibles */
-exec("chmod -R 0750 $deployFolder");
-
-/** Supprime les fichiers potentiellement dangereux */
+/* Sécurité */
 $dangerousFiles = ["README.md", ".gitignore"];
-
 foreach ($dangerousFiles as $file) {
     $path = "$deployFolder/$file";
     if (file_exists($path)) {
-        unlink($path);
+        @unlink($path);
+        echo "Supprimé : $path\n";
     }
 }
 
-echo "Permissions sécurisées et fichiers sensibles nettoyés.\n";
-
-/** ------------------------------------------------------
- * FIN
- * ------------------------------------------------------ */
-
-echo "\nDéploiement terminé avec succès !\n";
+echo "\nDéploiement terminé.\n";
