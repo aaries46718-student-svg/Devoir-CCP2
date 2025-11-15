@@ -1,0 +1,172 @@
+/*
+===========================================================
+    PROCEDURE DE DEPLOIEMENT — Application PHP films_ratings
+===========================================================
+
+1) CONFIGURATION DE L’ENVIRONNEMENT SERVEUR
+-------------------------------------------
+
+    • Installer Apache, PHP et MySQL sur le serveur de production.
+      Par exemple, sur un serveur Ubuntu/Debian :
+        - sudo apt update
+        - sudo apt install apache2 php php-mysql php-xml php-mbstring php-pdo mysql-server
+
+    • Vérifier que les services sont actifs :
+        - sudo systemctl status apache2
+        - sudo systemctl status mysql
+
+    • Tester PHP en créant un fichier info.php :
+        <?php phpinfo();
+        (à placer dans /var/www/html/ puis ouvrir http://IP/info.php)
+*/
+
+
+/*
+2) CREATION DE LA BASE DE DONNEES ET DES UTILISATEURS
+------------------------------------------------------
+
+    • Se connecter à MySQL en administrateur :
+        sudo mysql -u root -p
+
+    • Exécuter le script fourni : DB_init.sql
+      (crée la base films_ratings, tables Internautes, Film, Notation)
+
+        SOURCE : Devoir Enaco\CCP2\Devoir 2\DB_init.sql;
+
+    • Créer un utilisateur MySQL dédié à l'application
+      (ne pas utiliser admin:admin_password123 en production) :
+
+        CREATE USER 'app_user'@'localhost' IDENTIFIED BY 'MotDePasseFort123!';
+        GRANT ALL PRIVILEGES ON films_ratings.* TO 'app_user'@'localhost';
+        FLUSH PRIVILEGES;
+*/
+
+
+/*
+3) DEPLOIEMENT DU CODE PHP SUR LE SERVEUR
+-----------------------------------------
+
+    • Copier les fichiers du projet sur le serveur, par exemple dans :
+        /var/www/films_ratings/
+
+    • Donner les permissions correctes :
+        sudo chown -R www-data:www-data /var/www/films_ratings
+        sudo chmod -R 755 /var/www/films_ratings
+*/
+
+
+/*
+4) CONFIGURATION DU VIRTUAL HOST APACHE
+---------------------------------------
+
+    • Créer un fichier : /etc/apache2/sites-available/films_ratings.conf
+
+        <VirtualHost *:80>
+            DocumentRoot /var/www/films_ratings
+            ServerName films.local
+
+            <Directory /var/www/films_ratings>
+                AllowOverride All
+                Require all granted
+            </Directory>
+
+            ErrorLog ${APACHE_LOG_DIR}/films_error.log
+            CustomLog ${APACHE_LOG_DIR}/films_access.log combined
+        </VirtualHost>
+
+    • Activer le site :
+        sudo a2ensite films_ratings
+        sudo systemctl reload apache2
+*/
+
+
+/*
+5) PROTECTION DES DONNEES SENSIBLES (.env)
+------------------------------------------
+
+    • Dans le fichier notations.php, les identifiants MySQL sont en clair :
+        new PDO('mysql:...', 'admin', 'admin_password123');
+
+      Cela ne doit pas être utilisé en production.
+
+    • Créer un fichier .env dans la racine du projet :
+
+        DB_HOST=localhost
+        DB_NAME=films_ratings
+        DB_USER=app_user
+        DB_PASS=MotDePasseFort123!
+
+    • Charger ces variables dans PHP :
+
+        $env = parse_ini_file(__DIR__ . '/.env');
+        $pdo = new PDO(
+            "mysql:host={$env['DB_HOST']};dbname={$env['DB_NAME']};charset=utf8mb4",
+            $env['DB_USER'],
+            $env['DB_PASS'],
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+        );
+
+    • Rendre le fichier .env inaccessible depuis l’extérieur :
+
+        Permissions :
+            sudo chmod 640 /var/www/films_ratings/.env
+            sudo chown www-data:www-data /var/www/films_ratings/.env
+
+        Protection via .htaccess :
+
+            <Files ".env">
+                Order allow,deny
+                Deny from all
+            </Files>
+*/
+
+
+/*
+6) SECURISATION DE L’ENVIRONNEMENT PHP
+--------------------------------------
+
+    • Désactiver l'affichage des erreurs PHP (en production) :
+        Dans /etc/php/*/apache2/php.ini :
+            display_errors = Off
+            display_startup_errors = Off
+
+    • Activer les logs d’erreurs :
+            log_errors = On
+            error_log = /var/log/php_errors.log
+
+    • Redémarrer Apache :
+        sudo systemctl restart apache2
+*/
+
+
+/*
+7) JOURNALISATION (LOGS)
+------------------------
+
+    • Logs PHP :
+        /var/log/php_errors.log
+
+    • Logs Apache :
+        /var/log/apache2/error.log
+        /var/log/apache2/access.log
+
+    • Suivi temps réel :
+        sudo tail -f /var/log/php_errors.log
+        sudo tail -f /var/log/apache2/error.log
+*/
+
+
+/*
+8) VERIFICATIONS FINALES
+------------------------
+
+    • Tester la connexion base de données via l'application.
+    • Vérifier que les pages s’affichent sans erreur.
+    • Vérifier que les notations, ajouts, modifications, suppressions fonctionnent.
+    • Tester les permissions du fichier .env (ne doit PAS être lisible via le navigateur).
+    • Supprimer le fichier info.php si présent.
+
+===========================================================
+    FIN DE LA PROCEDURE DE DEPLOIEMENT
+===========================================================
+*/
